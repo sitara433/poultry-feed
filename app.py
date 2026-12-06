@@ -8,7 +8,6 @@ st.set_page_config(page_title="Poultry Feed Formulator (PK)", layout="wide")
 st.title("Least-Cost Poultry Feed Formulation System")
 st.caption("Linear Programming (LP) Ration Solver | Built for Pakistani Feed Mills & Nutritionists")
 
-# 1. DEFAULT PAKISTANI INGREDIENT MATRIX
 default_ingredients = pd.DataFrame([
     ["Yellow Maize (Corn)",      88.0,  0.0, 65.0, 3350,  8.5, 0.24, 0.34, 0.29, 0.02, 0.08, 0.02, 0.33, 0.05],
     ["Broken Rice (Tota)",       82.0,  0.0, 25.0, 3150,  8.0, 0.25, 0.32, 0.26, 0.03, 0.09, 0.03, 0.25, 0.04],
@@ -32,7 +31,6 @@ default_ingredients = pd.DataFrame([
     "Dig_Lys", "Dig_MetCys", "Dig_Thr", "Ca", "AvP", "Na", "K", "Cl"
 ])
 
-# 2. BIRD NUTRIENT PROFILES
 PROFILES = {
     "Broiler Pre-Starter (0-10d)": {
         "AME_min": 2975, "AME_max": 3050, "CP_min": 22.5, "CP_max": 24.5,
@@ -60,7 +58,6 @@ PROFILES = {
     }
 }
 
-# 3. SIDEBAR CONTROLS
 st.sidebar.header("1. Select Bird Phase & Batch")
 selected_phase = st.sidebar.selectbox("Bird Type / Phase", list(PROFILES.keys()))
 batch_size_kg = st.sidebar.number_input("Mixer Batch Size (kg)", min_value=100, max_value=10000, value=1000, step=100)
@@ -77,12 +74,9 @@ spec["Ca_AvP_max"] = st.sidebar.number_input("Max Ca:AvP Ratio", value=float(spe
 spec["DEB_min"] = st.sidebar.number_input("Min DEB (mEq/kg)", value=float(spec["DEB_min"]), step=5.0)
 spec["DEB_max"] = st.sidebar.number_input("Max DEB (mEq/kg)", value=float(spec["DEB_max"]), step=5.0)
 
-# 4. EDITABLE INGREDIENT MATRIX
 st.subheader("Step 1: Update Live Ingredient Prices (PKR/kg) & Matrix")
 df = st.data_editor(default_ingredients, num_rows="dynamic", use_container_width=True)
 df["DEB_mEq"] = (df["Na"] * 434.98) + (df["K"] * 255.74) - (df["Cl"] * 282.06)
-
-# 5. LINEAR PROGRAMMING SOLVER
 def solve_ration(ing_df, targets):
     n = len(ing_df)
     c = ing_df["Price_PKR"].values
@@ -116,7 +110,6 @@ def solve_ration(ing_df, targets):
     res = linprog(c, A_ub=np.array(A_ub), b_ub=np.array(b_ub), A_eq=np.array(A_eq), b_eq=np.array(b_eq), bounds=bounds, method="highs")
     return res
 
-# 6. RUN SOLVER & DISPLAY OUTPUTS
 if st.button("Formulate Least-Cost Ration", type="primary"):
     result = solve_ration(df, spec)
 
@@ -172,12 +165,14 @@ if st.button("Formulate Least-Cost Ration", type="primary"):
                 ["Ca : AvP Ratio", round(achieved_ca / achieved_avp, 2), f"{spec['Ca_AvP_min']} - {spec['Ca_AvP_max']}"],
                 ["DEB (mEq/kg)", round(achieved_deb, 1), f"{spec['DEB_min']} - {spec['DEB_max']}"],
             ], columns=["Nutrient / Ratio", "Achieved Value", "Target Spec"])
-st.dataframe(summary_nutrients, use_container_width=True, hide_index=True)
-with tab3:
-rejected = df[df["Inclusion_Pct"] <= 0.001][["Ingredient", "Price_PKR", "Shadow_Price_PKR"]].copy()
-rejected["Target_Entry_Price_PKR"] = np.round(rejected["Price_PKR"] - rejected["Shadow_Price_PKR"], 2)
-st.write("Ingredients currently at 0% inclusion and the price they must drop to before entering the formula:")
-st.dataframe(rejected, use_container_width=True, hide_index=True)
-else:
-st.error("Infeasible Solution: No combination of ingredients can satisfy all constraints simultaneously.")
-st.info("Tip: Try relaxing Max ingredient caps (e.g., Soybean Meal or Corn), widening AME/CP bounds, or checking Ca:AvP limits.")
+            st.dataframe(summary_nutrients, use_container_width=True, hide_index=True)
+
+        with tab3:
+            rejected = df[df["Inclusion_Pct"] <= 0.001][["Ingredient", "Price_PKR", "Shadow_Price_PKR"]].copy()
+            rejected["Target_Entry_Price_PKR"] = np.round(rejected["Price_PKR"] - rejected["Shadow_Price_PKR"], 2)
+            st.write("Ingredients currently at 0% inclusion and the price they must drop to before entering the formula:")
+            st.dataframe(rejected, use_container_width=True, hide_index=True)
+
+    else:
+        st.error("Infeasible Solution: No combination of ingredients can satisfy all constraints simultaneously.")
+        st.info("Tip: Try relaxing Max ingredient caps (e.g., Soybean Meal or Corn), widening AME/CP bounds, or checking Ca:AvP limits.")
